@@ -4,7 +4,10 @@
 from __future__ import print_function
 import os
 from argparse import ArgumentParser
-from exercise_launcher import launch_python_script
+try:
+    from .exercise_launcher import launch_python_script
+except ImportError:
+    from exercise_launcher import launch_python_script
 
 def main():
 
@@ -23,11 +26,12 @@ def main():
             fullpath = os.path.join(folder,f)
             if (('problems' in fullpath or 'worded_questions' in fullpath)
                 and not fullpath.endswith('.md')):  # This will very likely admit TOO MANY files. TODO: fix it
-                with open(fullpath, 'r') as question_file:
+                with open(fullpath, 'r', encoding='utf-8') as question_file:
                     try:
                         lines = question_file.readlines()
                     except UnicodeDecodeError:
                         print("Couldn't read: ", fullpath)
+                        continue
 
                     # if at least one tag matches, add the file with its tags to our list
                     matched_tags = match_tags( get_tags_from_file(lines), query)
@@ -36,6 +40,10 @@ def main():
 
     # order the matched files by number of matched tags. Ascending order
     file_matches = sorted(file_matches, key=lambda x: len(x[0]), reverse=True)
+    if not file_matches:
+        print("No matching files found.")
+        return
+
     print("Matched Files: ") # TODO replace this print to console bit with something more useful
     for i, match in enumerate(file_matches):
         tags, name = match[0], '...' + match[1][-60:]
@@ -54,7 +62,7 @@ def get_menu_choice( max_item ):
         choice = input("Choose a file to open: ")
         try:
             choice = int(choice)
-            if choice > 0 and choice <= max_item:
+            if 0 <= choice < max_item:
                 break
             else:
                 print("Invalid input. Please try again.")
@@ -72,6 +80,8 @@ def get_tags_from_file( lines ):
         if tags_header in line:
             break
     else: # didn't break out of loop so no tags header
+        return []
+    if i + 1 >= len(lines):
         return []
     tags_line = lines[i+1]
     just_tags = (''.join(ch for ch in tags_line if (ch.isalnum()) or ch == ',')).split(',')
